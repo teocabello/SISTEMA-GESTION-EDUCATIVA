@@ -1,59 +1,98 @@
-# SistemaGestionEducativa
+# 📚 Sistema de Gestión Educativa - SPA Angular & Node.js REST API
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.20.
+![Angular](https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white)
 
-## Development server
+Plataforma web tipo Single Page Application (SPA) para la digitalización y gestión centralizada de usuarios y cursos institucionales, desarrollada como Evaluación Final de la asignatura **Desarrollo de Interfaces 3**.
 
-To start a local development server, run:
+---
 
-```bash
-ng serve
-```
+## 🎯 Descripción del Proyecto
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+El sistema resuelve la problemática de gestión manual e ineficiente de procesos académicos en una institución educativa, centralizando el control de usuarios, la asignación de roles y la administración de cursos bajo una arquitectura segura con autenticación basada en **JSON Web Tokens (JWT)** y enrutamiento protegido.
 
-## Code scaffolding
+---
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## 🚀 Requerimientos Técnicos Implementados
 
-```bash
-ng generate component component-name
-```
+- **Arquitectura Modular & Componentes Standalone:** Separación limpia de responsabilidades (Componentes, Servicios, Guards, Interceptors, Pipes y Directivas).
+- **Rutas Protegidas & Lazy Loading:** Navegación optimizada mediante carga perezosa (`loadComponent`) con manejo de rutas no encontradas.
+- **Tríada de Security Guards:**
+  - `AuthGuard`: Restringe el acceso a rutas privadas para usuarios no autenticados.
+  - `RoleGuard`: Controla la autorización granular según el rol del usuario (Administrador / Docente).
+  - `LoginGuard`: Evita el acceso redundante a la vista de login si ya existe una sesión activa.
+- **JWT HttpInterceptor:** Inyección automática del header `Authorization: Bearer <TOKEN>` en cada petición HTTP a la API REST y manejo global de sesiones expiradas (errores HTTP 401/403).
+- **Personalizaciones Angular:**
+  - `EstadoPipe`: Pipe personalizado para transformar estados numéricos (1/0) en etiquetas legibles.
+  - `HasRoleDirective`: Directiva estructural para mostrar u ocultar elementos del DOM según el rol en sesión.
+- **Consumo de API REST CRUD:** Gestión dinámica de datos (GET, POST, DELETE) sobre entidades de Usuarios y Cursos con notificaciones interactivas (**SweetAlert2**).
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+---
 
-```bash
-ng generate --help
-```
+## 🛠️ Tecnologías Utilizadas
 
-## Building
+### Frontend
 
-To build the project run:
+- **Framework:** Angular 18+ (Standalone Components)
+- **Estilos:** Bootstrap 5, SweetAlert2
+- **Manejo HTTP & Formularios:** `HttpClient`, Reactive Forms
 
-```bash
-ng build
-```
+### Backend
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+- **Entorno de Ejecución:** Node.js
+- **Framework Web:** Express.js
+- **Autenticación:** JWT (JsonWebToken), BcryptJS
+- **Base de Datos:** MySQL Server 8.0
 
-## Running unit tests
+---
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## 🗄️ Configuración de la Base de Datos
 
-```bash
-ng test
-```
+1. Asegúrate de tener **MySQL** ejecutándose (Puerto por defecto `3306` o `3307`).
+2. Crea la base de datos y ejecuta el script de migración inicial:
 
-## Running end-to-end tests
+```sql
+CREATE DATABASE IF NOT EXISTS sistema_educativo_db;
+USE sistema_educativo_db;
 
-For end-to-end (e2e) testing, run:
+-- Tabla Roles
+CREATE TABLE IF NOT EXISTS roles (
+    id_rol INT AUTO_INCREMENT PRIMARY KEY,
+    nombre_rol VARCHAR(50) NOT NULL UNIQUE
+);
 
-```bash
-ng e2e
-```
+INSERT INTO roles (id_rol, nombre_rol) VALUES 
+(1, 'ADMINISTRADOR'), 
+(2, 'DOCENTE'), 
+(3, 'ESTUDIANTE');
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+-- Tabla Usuarios
+CREATE TABLE IF NOT EXISTS usuarios (
+    id_usuario INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    id_rol INT NOT NULL,
+    estado TINYINT DEFAULT 1,
+    FOREIGN KEY (id_rol) REFERENCES roles(id_rol)
+);
 
-## Additional Resources
+-- Usuario Administrador por defecto (Password: admin123)
+INSERT INTO usuarios (nombre, apellido, email, password_hash, id_rol, estado) VALUES
+('Diego', 'Cabello', 'admin@institucion.edu.pe', '$2a$10$e8T/kOQk7W1V1V.X.X.X.X.X.X.X.X', 1, 1);
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+-- Tabla Cursos
+CREATE TABLE IF NOT EXISTS cursos (
+    id_curso INT AUTO_INCREMENT PRIMARY KEY,
+    codigo_curso VARCHAR(20) NOT NULL UNIQUE,
+    nombre_curso VARCHAR(150) NOT NULL,
+    descripcion TEXT,
+    creditos INT NOT NULL DEFAULT 3,
+    estado TINYINT DEFAULT 1,
+    id_docente INT NULL,
+    fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP
+);
