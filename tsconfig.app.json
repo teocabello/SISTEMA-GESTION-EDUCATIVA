@@ -6,16 +6,13 @@
     "types": []
   },
   "files": [
-    "src/main.ts"
+    "src/main.ts",
+    "src/main.server.ts"
   ],
   "include": [
-    "src/**/*.d.ts",
-    "src/**/*.ts"
+    "src/**/*.d.ts"
   ],
   "exclude": [
-    "src/**/*.spec.ts",
-    "src/main.server.ts",
-    "src/server.ts",
-    "src/app/app.config.server.ts"
+    "src/**/*.spec.ts"
   ]
 }

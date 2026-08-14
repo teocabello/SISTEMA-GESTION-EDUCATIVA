@@ -1,103 +1,177 @@
-<div class="container mt-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>📚 Gestión de Cursos</h2>
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCurso">
-      + Nuevo Curso
-    </button>
-  </div>
+<div class="d-flex flex-column min-vh-100 bg-light">
+  
+  <!-- Navbar Superior Unificada -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm px-4">
+    <a class="navbar-brand fw-bold d-flex align-items-center gap-2" routerLink="/usuarios">
+      <i class="bi bi-mortarboard-fill fs-4"></i>
+      <span>Sistema Educativo</span>
+    </a>
 
-  <!-- Buscador -->
-  <div class="row mb-3">
-    <div class="col-md-6">
-      <input 
-        type="text" 
-        class="form-control" 
-        placeholder="🔍 Buscar por código o nombre de curso..." 
-        (input)="onSearch($event)">
+    <!-- Enlaces de Navegación -->
+    <div class="collapse navbar-collapse ms-4">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-2">
+        <li class="nav-item">
+          <a class="nav-link text-white-50 fw-semibold" routerLink="/usuarios">
+            <i class="bi bi-person-badge-fill me-1"></i> Docentes / Personal
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link text-white-50 fw-semibold" routerLink="/alumnos">
+            <i class="bi bi-people-fill me-1"></i> Alumnos
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link active fw-semibold" routerLink="/cursos">
+            <i class="bi bi-journal-bookmark-fill me-1"></i> Cursos
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link text-white-50 fw-semibold" routerLink="/notas">
+            <i class="bi bi-clipboard-check-fill me-1"></i> Calificaciones
+          </a>
+        </li>
+      </ul>
     </div>
-  </div>
 
-  <!-- Tabla de Cursos -->
-  <div class="card shadow-sm">
-    <div class="card-body p-0">
-      <table class="table table-hover table-striped m-0 align-middle">
-        <thead class="table-dark">
-          <tr>
-            <th>Código</th>
-            <th>Nombre del Curso</th>
-            <th>Descripción</th>
-            <th>Créditos</th>
-            <th>Docente Asignado</th>
-            <th>Estado</th> <!-- 👈 Columna agregada -->
-            <th class="text-center">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let c of filteredCursos">
-            <td><span class="badge bg-secondary">{{ c.codigo_curso }}</span></td>
-            <td><strong>{{ c.nombre_curso }}</strong></td>
-            <td>{{ c.descripcion || 'Sin descripción' }}</td>
-            <td><span class="badge bg-info text-dark">{{ c.creditos }} crd.</span></td>
-            <td>{{ c.nombre_docente || 'Sin docente' }}</td>
-            
-            <!-- 👈 Integración del Pipe Personalizado 'estadoLabel' -->
-            <td>
-              <span class="badge" [ngClass]="{'bg-success': c.estado === 1, 'bg-secondary': c.estado !== 1}">
-                {{ c.estado | estadoLabel }}
-              </span>
-            </td>
-
-            <td class="text-center">
-              <!-- 👈 Integración de la Directiva Personalizada '*appHasRole' (Solo Admins = 1) -->
-              <button 
-                *appHasRole="[1]" 
-                class="btn btn-sm btn-outline-danger" 
-                (click)="deleteCurso(c.id_curso)">
-                🗑️ Eliminar
-              </button>
-            </td>
-          </tr>
-          <tr *ngIf="filteredCursos.length === 0">
-            <td colspan="7" class="text-center py-3 text-muted">
-              No se encontraron cursos registrados.
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- Perfil del Usuario y Salir -->
+    <div class="ms-auto d-flex align-items-center gap-3">
+      <div class="text-white text-end d-none d-md-block">
+        <div class="fw-semibold">{{ currentUser?.nombre }} {{ currentUser?.apellido }}</div>
+        <small class="badge bg-light text-primary">{{ $any(authService).getUserRole() }}</small>
+      </div>
+      <button (click)="logout()" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1">
+        <i class="bi bi-box-arrow-right"></i> Salir
+      </button>
     </div>
+  </nav>
+
+  <!-- Contenido Principal -->
+  <div class="container my-4 flex-grow-1">
+    
+    <!-- Encabezado y Acción -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+      <div>
+        <h2 class="fw-bold text-dark mb-1">Gestión de Cursos</h2>
+        <p class="text-muted small mb-0">Administra las asignaturas, créditos y estados de los cursos.</p>
+      </div>
+      <button class="btn btn-success d-flex align-items-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCurso" (click)="openCreateModal()">
+        <i class="bi bi-plus-circle-fill fs-5"></i>
+        <span>Nuevo Curso</span>
+      </button>
+    </div>
+
+    <!-- Buscador -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body p-3">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0">
+            <i class="bi bi-search text-muted"></i>
+          </span>
+          <input 
+            type="text" 
+            class="form-control border-start-0" 
+            placeholder="Buscar por código o nombre de curso..." 
+            (input)="onSearch($event)">
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla Dinámica de Cursos -->
+    <div class="card border-0 shadow-sm overflow-hidden">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-dark">
+            <tr>
+              <th>Código</th>
+              <th>Nombre del Curso</th>
+              <th>Descripción</th>
+              <th>Créditos</th>
+              <th>Estado</th>
+              <th class="text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of filteredCursos">
+              <td><span class="badge bg-secondary">{{ c.codigo_curso }}</span></td>
+              <td><strong>{{ c.nombre_curso }}</strong></td>
+              <td>{{ c.descripcion || 'Sin descripción' }}</td>
+              <td><span class="badge bg-info text-dark">{{ c.creditos }} crd.</span></td>
+              <td>
+                <span class="badge" [ngClass]="{'bg-success': c.estado === 1, 'bg-danger': c.estado !== 1}">
+                  {{ c.estado | estadoLabel }}
+                </span>
+              </td>
+              <td class="text-center">
+                <!-- Botón Editar -->
+                <button 
+                  *appHasRole="[1]" 
+                  class="btn btn-sm btn-outline-primary me-2" 
+                  data-bs-toggle="modal" 
+                  data-bs-target="#modalCurso"
+                  (click)="openEditModal(c)"
+                  title="Editar Curso">
+                  <i class="bi bi-pencil-square"></i>
+                </button>
+
+                <!-- Botón Eliminar -->
+                <button 
+                  *appHasRole="[1]" 
+                  class="btn btn-sm btn-outline-danger" 
+                  (click)="deleteCurso(c.id_curso)"
+                  title="Eliminar Curso">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="filteredCursos.length === 0">
+              <td colspan="6" class="text-center py-4 text-muted">
+                No se encontraron cursos registrados.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
   </div>
 </div>
 
-<!-- Modal para Registrar Curso -->
+<!-- Modal para Registrar / Editar Curso -->
 <div class="modal fade" id="modalCurso" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
       <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title">Registrar Nuevo Curso</h5>
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-journal-bookmark me-2"></i>
+          {{ isEditing ? 'Editar Curso' : 'Registrar Nuevo Curso' }}
+        </h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <form [formGroup]="courseForm" (ngSubmit)="saveCurso()">
-        <div class="modal-body">
+        <div class="modal-body p-4">
           <div class="mb-3">
-            <label class="form-label">Código del Curso</label>
+            <label class="form-label fw-semibold">Código del Curso</label>
             <input type="text" formControlName="codigo_curso" class="form-control" placeholder="Ej: DEV-201">
           </div>
           <div class="mb-3">
-            <label class="form-label">Nombre del Curso</label>
+            <label class="form-label fw-semibold">Nombre del Curso</label>
             <input type="text" formControlName="nombre_curso" class="form-control" placeholder="Ej: Arquitectura Angular">
           </div>
           <div class="mb-3">
-            <label class="form-label">Créditos</label>
+            <label class="form-label fw-semibold">Créditos</label>
             <input type="number" formControlName="creditos" class="form-control" min="1" max="10">
           </div>
           <div class="mb-3">
-            <label class="form-label">Descripción</label>
-            <textarea formControlName="descripcion" class="form-control" rows="3"></textarea>
+            <label class="form-label fw-semibold">Descripción</label>
+            <textarea formControlName="descripcion" class="form-control" rows="3" placeholder="Breve resumen del contenido del curso"></textarea>
           </div>
         </div>
-        <div class="modal-footer">
+        <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-success" data-bs-dismiss="modal">Guardar Curso</button>
+          <button type="submit" class="btn btn-primary px-4 fw-semibold" data-bs-dismiss="modal">
+            <i class="bi bi-save me-1"></i>
+            {{ isEditing ? 'Guardar Cambios' : 'Guardar Curso' }}
+          </button>
         </div>
       </form>
     </div>

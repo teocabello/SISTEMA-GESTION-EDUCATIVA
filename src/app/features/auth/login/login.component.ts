@@ -28,7 +28,6 @@ export class LoginComponent {
     });
   }
 
-  // Getter práctico para acceder a los campos en la vista HTML
   get f() {
     return this.loginForm.controls;
   }
@@ -45,23 +44,23 @@ export class LoginComponent {
     this.authService.login(this.loginForm.value).subscribe({
       next: (res: any) => {
         this.isLoading = false;
+        const userRol = Number(res.usuario?.id_rol || 1);
 
-        // 1. Guardar explícitamente Token y Rol para el AuthGuard
-        if (res.token) {
-          localStorage.setItem('token', res.token);
-          localStorage.setItem('id_rol', res.usuario?.id_rol || '1');
-        }
-
-        // 2. Notificación de éxito con SweetAlert2
         Swal.fire({
           icon: 'success',
           title: '¡Bienvenido!',
-          text: `Hola, ${res.usuario?.nombre || 'Usuario'} ${res.usuario?.apellido || ''}`,
-          timer: 1500,
+          text: `Hola, ${res.usuario?.nombre || 'Docente'} ${res.usuario?.apellido || ''}`,
+          timer: 1300,
           showConfirmButton: false
         }).then(() => {
-          // 3. Redirigir a la ruta correcta protegida por el Guard
-          this.router.navigate(['/usuarios']);
+          // 👈 Redirección inteligente según el Rol
+          if (userRol === 1) {
+            this.router.navigate(['/usuarios']); // Administrador
+          } else if (userRol === 2) {
+            this.router.navigate(['/docente/notas']); // Portal Docente
+          } else {
+            this.router.navigate(['/login']);
+          }
         });
       },
       error: (err) => {

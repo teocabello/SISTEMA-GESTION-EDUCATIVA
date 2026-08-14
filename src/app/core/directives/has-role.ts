@@ -13,16 +13,29 @@ export class HasRoleDirective {
   ) {}
 
   @Input() set appHasRole(allowedRoles: number[]) {
-    // Obtenemos el id_rol del usuario almacenado en localStorage
-    const userRolId = Number(localStorage.getItem('id_rol')) || 0;
+    // 1. Verificación de entorno seguro para SSR
+    if (typeof window === 'undefined') {
+      return;
+    }
 
-    // Si el rol del usuario está permitido y la vista aún no está visible
+    // 2. Obtención segura de id_rol
+    let userRolId = Number(localStorage.getItem('id_rol')) || 0;
+
+    // Fallback: si no está en 'id_rol', buscarlo dentro de 'current_user'
+    if (!userRolId) {
+      try {
+        const currentUser = JSON.parse(localStorage.getItem('current_user') || '{}');
+        userRolId = Number(currentUser?.id_rol) || 0;
+      } catch {
+        userRolId = 0;
+      }
+    }
+
+    // 3. Renderizar u ocultar el elemento según permisos
     if (allowedRoles.includes(userRolId) && !this.isVisible) {
       this.viewContainer.createEmbeddedView(this.templateRef);
       this.isVisible = true;
-    } 
-    // Si el rol no está permitido y la vista está visible, la removemos del DOM
-    else if (!allowedRoles.includes(userRolId) && this.isVisible) {
+    } else if (!allowedRoles.includes(userRolId) && this.isVisible) {
       this.viewContainer.clear();
       this.isVisible = false;
     }

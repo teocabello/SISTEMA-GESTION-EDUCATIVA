@@ -1,8 +1,11 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterModule } from '@angular/router';
 import Swal, { SweetAlertResult } from 'sweetalert2';
 
+import { EstadoPipe } from '../../../core/pipes/estado-pipe';
+import { HasRoleDirective } from '../../../core/directives/has-role';
 import { UserService } from '../../../core/services/user.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Usuario } from '../../../core/models/usuario.model';
@@ -10,7 +13,7 @@ import { Usuario } from '../../../core/models/usuario.model';
 @Component({
   selector: 'app-user-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, EstadoPipe, HasRoleDirective],
   templateUrl: './user-list.component.html',
   styleUrls: ['./user-list.component.scss']
 })
@@ -24,9 +27,10 @@ export class UserListComponent implements OnInit {
   isLoading = false;
   searchTerm = '';
 
-  // Formulario Reaccional
   userForm: FormGroup;
   isDocenteRole = false;
+  isEditingUser = false;
+  selectedUserId: number | null = null;
 
   constructor() {
     this.userForm = this.fb.group({
@@ -34,8 +38,8 @@ export class UserListComponent implements OnInit {
       nombre: ['', [Validators.required, Validators.minLength(2)]],
       apellido: ['', [Validators.required, Validators.minLength(2)]],
       email: ['', [Validators.required, Validators.email]],
-      password_hash: ['', [Validators.required, Validators.minLength(6)]],
-      id_rol: [1, [Validators.required]], // 1 = ADMINISTRADOR, 2 = DOCENTE, 3 = ESTUDIANTE
+      password_hash: [''],
+      id_rol: [2, [Validators.required]], // 1 = ADMIN, 2 = DOCENTE
       estado: [1],
       especialidad: [''],
       grado_academico: [''],
@@ -43,7 +47,6 @@ export class UserListComponent implements OnInit {
     });
   }
 
-  // Getter para el usuario autenticado
   get currentUser(): Usuario | null {
     return (this.authService.currentUser() as Usuario) || null;
   }
@@ -57,38 +60,13 @@ export class UserListComponent implements OnInit {
     this.isLoading = true;
     this.userService.getUsuarios().subscribe({
       next: (data: Usuario[]) => {
-        this.usuarios = data;
-        this.filteredUsuarios = data;
+        // Filtrar exclusivamente Administradores (1) y Docentes (2)
+        this.usuarios = data.filter(u => u.id_rol === 1 || u.id_rol === 2);
+        this.filteredUsuarios = [...this.usuarios];
         this.isLoading = false;
       },
-      error: (err) => {
-        console.error('Error al cargar usuarios desde la API:', err);
+      error: () => {
         this.isLoading = false;
-        // Datos mock de respaldo en caso de desconexión momentánea
-        this.usuarios = [
-          {
-            id_usuario: 1,
-            dni: '72839410',
-            nombre: 'Diego',
-            apellido: 'Cabello',
-            email: 'admin@institucion.edu.pe',
-            id_rol: 1,
-            estado: 1,
-            rol: { id_rol: 1, nombre_rol: 'ADMINISTRADOR' }
-          },
-          {
-            id_usuario: 2,
-            dni: '45821903',
-            nombre: 'Ana',
-            apellido: 'García',
-            email: 'agarcia@institucion.edu.pe',
-            id_rol: 2,
-            estado: 1,
-            rol: { id_rol: 2, nombre_rol: 'DOCENTE' },
-            docente: { id_usuario: 2, especialidad: 'Sistemas y Redes', grado_academico: 'Magíster', telefono: '987654321' }
-          }
-        ];
-        this.filteredUsuarios = [...this.usuarios];
       }
     });
   }
@@ -118,91 +96,110 @@ export class UserListComponent implements OnInit {
     });
   }
 
+  openCreateUserModal(): void {
+    this.isEditingUser = false;
+    this.selectedUserId = null;
+    this.userForm.reset({ id_rol: 2, estado: 1 });
+    this.userForm.get('password_hash')?.setValidators([Validators.required, Validators.minLength(6)]);
+    this.userForm.get('password_hash')?.updateValueAndValidity();
+    this.isDocenteRole = true;
+  }
+
+  openEditUserModal(u: Usuario): void {
+    this.isEditingUser = true;
+    this.selectedUserId = u.id_usuario || null;
+    this.isDocenteRole = Number(u.id_rol) === 2;
+
+    this.userForm.get('password_hash')?.clearValidators();
+    this.userForm.get('password_hash')?.updateValueAndValidity();
+
+    this.userForm.patchValue({
+      dni: u.dni,
+      nombre: u.nombre,
+      apellido: u.apellido,
+      email: u.email,
+      password_hash: '',
+      id_rol: u.id_rol,
+      estado: u.estado,
+      especialidad: u.docente?.especialidad || '',
+      grado_academico: u.docente?.grado_academico || '',
+      telefono: u.docente?.telefono || ''
+    });
+  }
+
   onSearch(event: Event): void {
     const value = (event.target as HTMLInputElement).value.toLowerCase();
     this.searchTerm = value;
     this.filteredUsuarios = this.usuarios.filter(
       (u) =>
-        u.nombre.toLowerCase().includes(value) ||
-        u.apellido.toLowerCase().includes(value) ||
-        u.dni.includes(value) ||
-        u.email.toLowerCase().includes(value)
+        (u.nombre || '').toLowerCase().includes(value) ||
+        (u.apellido || '').toLowerCase().includes(value) ||
+        (u.dni || '').includes(value) ||
+        (u.email || '').toLowerCase().includes(value)
     );
   }
 
   saveUsuario(): void {
-    // Si la validación falla, marcar campos y alertar al usuario
-    if (this.userForm.invalid) {
+    if (this.userForm.invalid && !this.isEditingUser) {
       this.userForm.markAllAsTouched();
-      Swal.fire({
-        title: 'Formulario incompleto',
-        text: 'Por favor, verifica que el DNI tenga 8 dígitos, el correo sea válido y los campos requeridos estén llenos.',
-        icon: 'warning',
-        confirmButtonText: 'Entendido'
-      });
+      Swal.fire('Formulario incompleto', 'Verifica los datos obligatorios.', 'warning');
       return;
     }
 
     const formData = this.userForm.value;
+    const rol = Number(formData.id_rol);
 
-    const newUsuario: Usuario = {
+    const payload: any = {
       dni: formData.dni,
       nombre: formData.nombre,
       apellido: formData.apellido,
       email: formData.email,
-      password_hash: formData.password_hash,
-      id_rol: Number(formData.id_rol),
-      estado: 1
+      id_rol: rol,
+      estado: formData.estado ?? 1
     };
 
-    if (this.isDocenteRole) {
-      newUsuario.docente = {
-        id_usuario: 0,
+    if (formData.password_hash && formData.password_hash.trim() !== '') {
+      payload.password_hash = formData.password_hash;
+    }
+
+    if (rol === 2) {
+      payload.docente = {
         especialidad: formData.especialidad,
         grado_academico: formData.grado_academico,
         telefono: formData.telefono
       };
     }
 
-    this.userService.createUsuario(newUsuario).subscribe({
-      next: () => {
-        Swal.fire('¡Éxito!', 'Usuario registrado correctamente en la base de datos.', 'success');
-        this.resetFormAndCloseModal();
-        this.loadUsuarios();
-      },
-      error: (error: unknown) => {
-        console.error('Error al guardar usuario:', error);
-        // Fallback local si el servidor no responde
-        this.usuarios.push({ ...newUsuario, id_usuario: Date.now() });
-        this.filteredUsuarios = [...this.usuarios];
-        Swal.fire('¡Registrado!', 'El usuario se registró temporalmente en modo simulación.', 'info');
-        this.resetFormAndCloseModal();
-      }
-    });
+    if (this.isEditingUser && this.selectedUserId) {
+      this.userService.updateUsuario(this.selectedUserId, payload).subscribe({
+        next: () => {
+          Swal.fire('¡Actualizado!', 'Personal actualizado exitosamente.', 'success');
+          this.resetFormAndCloseModal();
+          this.loadUsuarios();
+        }
+      });
+    } else {
+      this.userService.createUsuario(payload).subscribe({
+        next: () => {
+          Swal.fire('¡Éxito!', 'Registrado correctamente.', 'success');
+          this.resetFormAndCloseModal();
+          this.loadUsuarios();
+        }
+      });
+    }
   }
 
   toggleEstado(usuario: Usuario): void {
     const nuevoEstado = usuario.estado === 1 ? 0 : 1;
-    const accion = nuevoEstado === 1 ? 'activar' : 'desactivar';
-
-    Swal.fire({
-      title: `¿Deseas ${accion} al usuario?`,
-      text: `${usuario.nombre} ${usuario.apellido}`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, confirmar',
-      cancelButtonText: 'Cancelar'
-    }).then((result: SweetAlertResult) => {
-      if (result.isConfirmed) {
-        usuario.estado = nuevoEstado;
-        Swal.fire('Actualizado', `Usuario ${accion}do con éxito.`, 'success');
-      }
-    });
+    usuario.estado = nuevoEstado;
+    Swal.fire('Actualizado', `Estado actualizado con éxito.`, 'success');
   }
 
   resetFormAndCloseModal(): void {
-    this.userForm.reset({ id_rol: 1, estado: 1 });
-    this.isDocenteRole = false;
+    this.userForm.reset({ id_rol: 2, estado: 1 });
+    this.isDocenteRole = true;
+    this.isEditingUser = false;
+    this.selectedUserId = null;
     const modalElement = document.getElementById('modalRegistroUsuario');
     if (modalElement) {
       const modal = (window as any).bootstrap?.Modal?.getInstance(modalElement);

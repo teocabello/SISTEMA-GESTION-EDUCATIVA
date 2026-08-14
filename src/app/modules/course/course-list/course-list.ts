@@ -2,9 +2,13 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { RouterModule } from '@angular/router'; // 👈 Necesario para los routerLinks del Navbar
+import Swal from 'sweetalert2';
+
 import { EstadoPipe } from '../../../core/pipes/estado-pipe';
 import { HasRoleDirective } from '../../../core/directives/has-role';
-import Swal from 'sweetalert2';
+import { AuthService } from '../../../core/services/auth.service';
+import { Usuario } from '../../../core/models/usuario.model';
 
 export interface Curso {
   id_curso?: number;
@@ -13,19 +17,19 @@ export interface Curso {
   descripcion: string;
   creditos: number;
   estado?: number;
-  nombre_docente?: string;
 }
 
 @Component({
   selector: 'app-course-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, EstadoPipe, HasRoleDirective],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, EstadoPipe, HasRoleDirective],
   templateUrl: './course-list.html',
   styleUrl: './course-list.scss',
 })
 export class CourseList implements OnInit {
   private http = inject(HttpClient);
   private fb = inject(FormBuilder);
+  public authService = inject(AuthService);
 
   private apiUrl = 'http://localhost:3000/api/cursos';
 
@@ -33,14 +37,21 @@ export class CourseList implements OnInit {
   filteredCursos: Curso[] = [];
   isLoading = false;
   courseForm: FormGroup;
+  isEditing = false;
+  selectedCourseId: number | null = null;
 
   constructor() {
     this.courseForm = this.fb.group({
       codigo_curso: ['', [Validators.required, Validators.pattern('^[A-Z0-9-]{3,10}$')]],
       nombre_curso: ['', [Validators.required, Validators.minLength(3)]],
       descripcion: [''],
-      creditos: [3, [Validators.required, Validators.min(1), Validators.max(10)]]
+      creditos: [3, [Validators.required, Validators.min(1), Validators.max(10)]],
+      estado: [1]
     });
+  }
+
+  get currentUser(): Usuario | null {
+    return (this.authService.currentUser() as Usuario) || null;
   }
 
   ngOnInit(): void {
@@ -51,21 +62,37 @@ export class CourseList implements OnInit {
     this.isLoading = true;
     this.http.get<Curso[]>(this.apiUrl).subscribe({
       next: (data) => {
-        // Asignar estado por defecto si no viniera de la API
         this.cursos = data.map(c => ({ ...c, estado: c.estado ?? 1 }));
         this.filteredCursos = [...this.cursos];
         this.isLoading = false;
       },
-      error: (err) => {
-        console.error('Error al cargar cursos:', err);
+      error: () => {
         this.isLoading = false;
-        // Datos mock de respaldo con estado
+        // Mock de respaldo
         this.cursos = [
-          { id_curso: 1, codigo_curso: 'RED-101', nombre_curso: 'Fundamentos de Redes', descripcion: 'Modelos OSI y TCP/IP', creditos: 4, estado: 1, nombre_docente: 'Diego Teofilo' },
-          { id_curso: 2, codigo_curso: 'DEV-201', nombre_curso: 'Desarrollo Web Full Stack', descripcion: 'Node.js y Angular', creditos: 5, estado: 1, nombre_docente: 'Ana García' }
+          { id_curso: 1, codigo_curso: 'RED-101', nombre_curso: 'Fundamentos de Redes', descripcion: 'Modelos OSI y TCP/IP', creditos: 4, estado: 1 },
+          { id_curso: 2, codigo_curso: 'DEV-201', nombre_curso: 'Desarrollo Web Full Stack', descripcion: 'Node.js y Angular', creditos: 5, estado: 1 }
         ];
         this.filteredCursos = [...this.cursos];
       }
+    });
+  }
+
+  openCreateModal(): void {
+    this.isEditing = false;
+    this.selectedCourseId = null;
+    this.courseForm.reset({ creditos: 3, estado: 1 });
+  }
+
+  openEditModal(curso: Curso): void {
+    this.isEditing = true;
+    this.selectedCourseId = curso.id_curso || null;
+    this.courseForm.patchValue({
+      codigo_curso: curso.codigo_curso,
+      nombre_curso: curso.nombre_curso,
+      descripcion: curso.descripcion,
+      creditos: curso.creditos,
+      estado: curso.estado ?? 1
     });
   }
 
@@ -85,22 +112,34 @@ export class CourseList implements OnInit {
       return;
     }
 
-    const newCurso: Curso = { ...this.courseForm.value, estado: 1 };
+    const formData = this.courseForm.value;
 
-    this.http.post(this.apiUrl, newCurso).subscribe({
-      next: () => {
-        Swal.fire('¡Éxito!', 'Curso registrado correctamente.', 'success');
-        this.courseForm.reset({ creditos: 3 });
-        this.loadCursos();
-      },
-      error: (err) => {
-        console.error('Error al guardar curso:', err);
-        Swal.fire('¡Registrado!', 'Curso agregado en modo local.', 'info');
-        this.cursos.push({ ...newCurso, id_curso: Date.now() });
-        this.filteredCursos = [...this.cursos];
-        this.courseForm.reset({ creditos: 3 });
-      }
-    });
+    if (this.isEditing && this.selectedCourseId) {
+      this.http.put(`${this.apiUrl}/${this.selectedCourseId}`, formData).subscribe({
+        next: () => {
+          Swal.fire('¡Actualizado!', 'Curso modificado correctamente.', 'success');
+          this.loadCursos();
+        },
+        error: () => {
+          const idx = this.cursos.findIndex(c => c.id_curso === this.selectedCourseId);
+          if (idx !== -1) this.cursos[idx] = { ...formData, id_curso: this.selectedCourseId };
+          this.filteredCursos = [...this.cursos];
+          Swal.fire('¡Actualizado!', 'Curso modificado en modo local.', 'info');
+        }
+      });
+    } else {
+      this.http.post(this.apiUrl, formData).subscribe({
+        next: () => {
+          Swal.fire('¡Éxito!', 'Curso registrado correctamente.', 'success');
+          this.loadCursos();
+        },
+        error: () => {
+          this.cursos.push({ ...formData, id_curso: Date.now() });
+          this.filteredCursos = [...this.cursos];
+          Swal.fire('¡Registrado!', 'Curso agregado en modo local.', 'info');
+        }
+      });
+    }
   }
 
   deleteCurso(id_curso?: number): void {
@@ -128,5 +167,9 @@ export class CourseList implements OnInit {
         });
       }
     });
+  }
+
+  logout(): void {
+    this.authService.logout();
   }
 }

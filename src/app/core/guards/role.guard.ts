@@ -7,24 +7,24 @@ export const roleGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  // Obtener roles permitidos desde la configuración de la ruta (route.data)
-  const allowedRoles = route.data['roles'] as Array<number>;
-  const user = authService.currentUser() as any;
+  if (typeof window === 'undefined') return true;
 
-  // Obtener id_rol desde el usuario guardado o decodificado
-  const userRolId = user?.id_rol || Number(localStorage.getItem('id_rol'));
+  const allowedRoles = (route.data['roles'] as Array<number>) || [];
+  const user = authService.currentUser();
+  
+  // Extraer el rol del signal o del almacenamiento local
+  const userRolId = user?.id_rol || Number(localStorage.getItem('id_rol')) || 0;
 
-  if (user && allowedRoles.includes(userRolId)) {
-    return true; // El rol está autorizado
+  if (allowedRoles.includes(userRolId)) {
+    return true;
   }
 
-  // Si el rol no tiene permiso para ver esta vista
   Swal.fire({
     icon: 'error',
     title: 'Acceso Denegado',
     text: 'No tienes los permisos necesarios para acceder a este módulo.'
   });
 
-  router.navigate(['/dashboard']);
+  router.navigate(['/dashboard']); // Redirigir a una página segura o de inicio
   return false;
 };

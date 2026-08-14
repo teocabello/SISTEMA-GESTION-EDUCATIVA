@@ -6,9 +6,12 @@ import Swal from 'sweetalert2';
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
-  const token = localStorage.getItem('token');
 
-  // Clone la petición e inyecta el encabezado Authorization si existe un token
+  // Verificación de entorno antes de acceder a localStorage
+  const token = typeof window !== 'undefined' 
+    ? (localStorage.getItem('token') || localStorage.getItem('jwt_token')) 
+    : null;
+
   let authReq = req;
   if (token) {
     authReq = req.clone({
@@ -20,9 +23,10 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      // Manejo global si el token venció o el servidor rechaza por credenciales (401 o 403)
       if (error.status === 401 || error.status === 403) {
-        localStorage.clear();
+        if (typeof window !== 'undefined') {
+          localStorage.clear();
+        }
         
         Swal.fire({
           icon: 'warning',

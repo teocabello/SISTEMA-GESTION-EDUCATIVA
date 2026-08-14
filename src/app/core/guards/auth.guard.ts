@@ -3,14 +3,15 @@ import { CanActivateFn, Router } from '@angular/router';
 
 export const authGuard: CanActivateFn = (route, state) => {
   const router = inject(Router);
-  const token = localStorage.getItem('token');
 
-  // Si existe el token, se le permite el acceso
-  if (token) {
+  if (typeof window === 'undefined') return true;
+
+  const token = localStorage.getItem('token') || localStorage.getItem('jwt_token');
+
+  if (token && token !== 'null' && token !== 'undefined') {
     return true;
   }
 
-  // Si NO hay token, redirigir al login
   router.navigate(['/login']);
   return false;
 };
