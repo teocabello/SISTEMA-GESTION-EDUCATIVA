@@ -1,98 +1,103 @@
-# 📚 Sistema de Gestión Educativa - SPA Angular & Node.js REST API
+# Sistema de Gestion Educativa - SPA Angular y Node.js
 
-![Angular](https://img.shields.io/badge/Angular-DD0031?style=for-the-badge&logo=angular&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
-![Bootstrap](https://img.shields.io/badge/Bootstrap-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white)
-
-Plataforma web tipo Single Page Application (SPA) para la digitalización y gestión centralizada de usuarios y cursos institucionales, desarrollada como Evaluación Final de la asignatura **Desarrollo de Interfaces 3**.
+Sistema web integral desarrollado bajo una arquitectura SPA (*Single Page Application*) con **Angular**, backend en **Node.js / Express** y base de datos relacional **MySQL**. La plataforma centraliza el control de accesos, gestion de personal administrativo y docente, padron de alumnos, catalogo de cursos y administracion de calificaciones ponderadas.
 
 ---
 
-## 🎯 Descripción del Proyecto
+## Tabla de Contenidos
 
-El sistema resuelve la problemática de gestión manual e ineficiente de procesos académicos en una institución educativa, centralizando el control de usuarios, la asignación de roles y la administración de cursos bajo una arquitectura segura con autenticación basada en **JSON Web Tokens (JWT)** y enrutamiento protegido.
-
----
-
-## 🚀 Requerimientos Técnicos Implementados
-
-- **Arquitectura Modular & Componentes Standalone:** Separación limpia de responsabilidades (Componentes, Servicios, Guards, Interceptors, Pipes y Directivas).
-- **Rutas Protegidas & Lazy Loading:** Navegación optimizada mediante carga perezosa (`loadComponent`) con manejo de rutas no encontradas.
-- **Tríada de Security Guards:**
-  - `AuthGuard`: Restringe el acceso a rutas privadas para usuarios no autenticados.
-  - `RoleGuard`: Controla la autorización granular según el rol del usuario (Administrador / Docente).
-  - `LoginGuard`: Evita el acceso redundante a la vista de login si ya existe una sesión activa.
-- **JWT HttpInterceptor:** Inyección automática del header `Authorization: Bearer <TOKEN>` en cada petición HTTP a la API REST y manejo global de sesiones expiradas (errores HTTP 401/403).
-- **Personalizaciones Angular:**
-  - `EstadoPipe`: Pipe personalizado para transformar estados numéricos (1/0) en etiquetas legibles.
-  - `HasRoleDirective`: Directiva estructural para mostrar u ocultar elementos del DOM según el rol en sesión.
-- **Consumo de API REST CRUD:** Gestión dinámica de datos (GET, POST, DELETE) sobre entidades de Usuarios y Cursos con notificaciones interactivas (**SweetAlert2**).
+- [Caracteristicas Principales](#caracteristicas-principales)
+- [Arquitectura y Tecnologias](#arquitectura-y-tecnologias)
+- [Estructura del Proyecto](#estructura-del-proyecto)
 
 ---
 
-## 🛠️ Tecnologías Utilizadas
+## Caracteristicas Principales
 
-### Frontend
+### 1. Autenticacion y Seguridad
 
-- **Framework:** Angular 18+ (Standalone Components)
-- **Estilos:** Bootstrap 5, SweetAlert2
-- **Manejo HTTP & Formularios:** `HttpClient`, Reactive Forms
+- **Autenticacion con JWT:** Generacion y validacion de tokens de sesion con almacenamiento seguro y control de expiracion.
+- **Control de Acceso por Roles (RBAC):** Vistas y acciones dinamicas segun el tipo de usuario:
+  - **Administrador (Rol 1):** Acceso total a Personal, Alumnos, Cursos y Reporte Global de Notas.
+  - **Docente (Rol 2):** Portal docente exclusivo (`/docente/notas`) para registro, edicion y ponderacion de notas.
+  - **Estudiante / Alumno (Rol 3):** Padron estudiantil con datos de contacto y apoderado.
+- **Interceptor HTTP Global (`jwtInterceptor`):** Inyeccion automatica de cabeceras `Authorization: Bearer <token>` y captura centralizada de errores `401` y `403`.
+- **Guards de Enrutamiento:** `authGuard`, `loginGuard` y `roleGuard` para proteccion de rutas privadas, prevencion de bucles y redireccion contextual.
 
-### Backend
+### 2. Gestion de Personal y Alumnos
 
-- **Entorno de Ejecución:** Node.js
-- **Framework Web:** Express.js
-- **Autenticación:** JWT (JsonWebToken), BcryptJS
-- **Base de Datos:** MySQL Server 8.0
+- **CRUD de Personal Institucional:** Registro y edicion de Administradores y Docentes con campos profesionales (Especialidad, Grado Academico, Telefono).
+- **Padron Exclusivo de Alumnos:** Formulario y listado dedicado con datos de apoderado, fecha de nacimiento y telefonos.
+- **Control de Estados:** Activacion y desactivacion logica de usuarios mediante pipes personalizados.
+
+### 3. Gestion de Cursos
+
+- **CRUD Completo de Asignaturas:** Creacion, edicion, consulta y eliminacion de cursos con codigo, descripcion, estado y creditos.
+- **Busqueda en Tiempo Real:** Filtro instantaneo por codigo o nombre de asignatura.
+
+### 4. Registro y Control de Calificaciones
+
+- **Evaluacion Ponderada:** Registro de Notas Parciales y Finales (escala 0 a 20) con calculo automatico de Promedio Final y Condicion (*Aprobado* >= 11 / *Desaprobado* < 11).
+- **Panel de Metricas Rapidas:** Estadisticas visuales en tiempo real de alumnos evaluados, aprobados, desaprobados y promedio grupal.
+- **Portal Docente Dedicado:** Interfaz optimizada para que los profesores asignen calificaciones y observaciones a sus asignaturas.
 
 ---
 
-## 🗄️ Configuración de la Base de Datos
+## Arquitectura y Tecnologias
 
-1. Asegúrate de tener **MySQL** ejecutándose (Puerto por defecto `3306` o `3307`).
-2. Crea la base de datos y ejecuta el script de migración inicial:
+- **Frontend:**
+  - **Framework:** Angular (Componentes Standalone y Signals)
+  - **Estilos y UI:** Bootstrap 5, Bootstrap Icons y SCSS
+  - **Alertas Interactivas:** SweetAlert2
+  - **Manejo de Estado y Reactividad:** RxJS (Observables, Tap, CatchError) y Angular Reactive Forms
+  - **Pipes Propios:** `EstadoPipe` (`estadoLabel`)
+  - **Directivas Propias:** `HasRoleDirective` (`*appHasRole`)
+- **Backend:**
+  - **Entorno:** Node.js con Express.js
+  - **Seguridad:** JSON Web Token (`jsonwebtoken`), Encriptacion de contrasenas (`bcryptjs`) y `cors`
+  - **Conexion a BD:** `mysql2/promise` con Connection Pooling
+- **Base de Datos:**
+  - **Motor:** MySQL 8.x
 
-```sql
-CREATE DATABASE IF NOT EXISTS sistema_educativo_db;
-USE sistema_educativo_db;
+---
 
--- Tabla Roles
-CREATE TABLE IF NOT EXISTS roles (
-    id_rol INT AUTO_INCREMENT PRIMARY KEY,
-    nombre_rol VARCHAR(50) NOT NULL UNIQUE
-);
+## Estructura del Proyecto
 
-INSERT INTO roles (id_rol, nombre_rol) VALUES 
-(1, 'ADMINISTRADOR'), 
-(2, 'DOCENTE'), 
-(3, 'ESTUDIANTE');
+```text
+sistema-gestion-educativa/
+├── src/
+│   ├── app/
+│   │   ├── core/
+│   │   │   ├── directives/
+│   │   │   │   └── has-role.ts               # Directiva *appHasRole
+│   │   │   ├── guards/
+│   │   │   │   ├── auth.guard.ts             # Proteccion de sesion
+│   │   │   │   ├── login.guard.ts            # Prevencion de acceso al login
+│   │   │   │   └── role.guard.ts             # Control RBAC por roles
+│   │   │   ├── interceptors/
+│   │   │   │   └── jwt.interceptor.ts        # Inyeccion automatica de Bearer Token
+│   │   │   ├── models/
+│   │   │   │   ├── alumno.model.ts
+│   │   │   │   ├── auth.model.ts
+│   │   │   │   ├── calificacion.model.ts
+│   │   │   │   ├── curso.model.ts
+│   │   │   │   ├── docente.model.ts
+│   │   │   │   ├── rol.model.ts
+│   │   │   │   └── usuario.model.ts
+│   │   │   ├── pipes/
+│   │   │   │   └── estado-pipe.ts            # Pipe estadoLabel (Activo/Inactivo)
+│   │   │   └── services/
+│   │   │       ├── auth.service.ts
+│   │   │       ├── grade.service.ts
+│   │   │       └── user.service.ts
+│   │   ├── features/
+│   │   │   ├── auth/login/                   # Modulo de autenticacion
+│   │   │   ├── grades/grade-list/            # Modulo general de calificaciones
+│   │   │   ├── students/student-list/        # Modulo exclusivo de alumnos
+│   │   │   ├── teacher/teacher-grades/       # Portal exclusivo docente
+│   │   │   └── users/user-list/              # Modulo de personal docente/admin
+│   │   ├── modules/
+│   │   │   └── course/course-list/           # Modulo de gestion de cursos
+│   │   ├── app.routes.ts                     # Definicion de rutas y lazy loading
+│   │   └── app.routes.server.ts              # Configuracion de renderizado SSR/Client
 
--- Tabla Usuarios
-CREATE TABLE IF NOT EXISTS usuarios (
-    id_usuario INT AUTO_INCREMENT PRIMARY KEY,
-    nombre VARCHAR(100) NOT NULL,
-    apellido VARCHAR(100) NOT NULL,
-    email VARCHAR(150) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
-    id_rol INT NOT NULL,
-    estado TINYINT DEFAULT 1,
-    FOREIGN KEY (id_rol) REFERENCES roles(id_rol)
-);
-
--- Usuario Administrador por defecto (Password: admin123)
-INSERT INTO usuarios (nombre, apellido, email, password_hash, id_rol, estado) VALUES
-('Diego', 'Cabello', 'admin@institucion.edu.pe', '$2a$10$e8T/kOQk7W1V1V.X.X.X.X.X.X.X.X', 1, 1);
-
--- Tabla Cursos
-CREATE TABLE IF NOT EXISTS cursos (
-    id_curso INT AUTO_INCREMENT PRIMARY KEY,
-    codigo_curso VARCHAR(20) NOT NULL UNIQUE,
-    nombre_curso VARCHAR(150) NOT NULL,
-    descripcion TEXT,
-    creditos INT NOT NULL DEFAULT 3,
-    estado TINYINT DEFAULT 1,
-    id_docente INT NULL,
-    fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP
-);
